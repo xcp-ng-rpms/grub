@@ -36,6 +36,10 @@ Summary:        Bootloader with support for Linux, Multiboot and more
 Group:          System Environment/Base
 License:        GPLv3+
 URL:            http://www.gnu.org/software/grub/
+# XCP-ng figured out the tarball imported from XenServer is not the 2.12
+# release but an upstream snapshot: it matches upstream grub commit
+# 0e367796c0f41cb77562aa30282d85d0d2b3480a (grub-2.12-350-g0e367796c,
+# 2025-07-11) file for file. Version is kept at 2.12 to stay aligned with XenServer.
 Source0: grub-2.12.tar.gz
 Source1: gnulib-stable-202201.tar.gz
 Source2: sbat.csv.in
@@ -284,6 +288,7 @@ install -D -m 755 %{SOURCE6} $RPM_BUILD_ROOT%{_sysconfdir}/grub.d/02_memtest86
 - Keep EFI/BOOT/BOOTX64.EFI fallback for now, moved to shim by XenServer
 - Disable XenServer SB signing when building for XCP-ng
 - Add gcc to BuildRequires, replace crt1.o file dependency with glibc-devel
+- Document the upstream grub commit the source tarball comes from
 - *** Upstream changelog ***
   * Tue Sep 29 2026 Tim Smith <tim.smith@citrix.com> - 2.12-17
   - CA-432037 Use the corrrect filename for the debug hypervisor
