@@ -288,6 +288,7 @@ install -D -m 755 %{SOURCE6} $RPM_BUILD_ROOT%{_sysconfdir}/grub.d/02_memtest86
 - Disable XenServer SB signing when building for XCP-ng
 - Add gcc to BuildRequires, replace crt1.o file dependency with glibc-devel
 - Document the upstream grub commit the source tarball comes from
+- Use a grub.xcpng SBAT entry instead of grub.xs
 - Sync with XenServer 2.12-17
 - *** Upstream changelog ***
   * Tue Sep 29 2026 Tim Smith <tim.smith@citrix.com> - 2.12-17
