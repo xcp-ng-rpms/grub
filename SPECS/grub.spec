@@ -30,7 +30,7 @@
 Name:           grub
 Epoch:          0
 Version:        2.12
-Release: %{?xsrel}.1%{?dist}
+Release: %{?xsrel}.3%{?dist}
 Summary:        Bootloader with support for Linux, Multiboot and more
 
 Group:          System Environment/Base
@@ -72,8 +72,16 @@ BuildRequires:  xssign-macros
 %endif
 %{?_cov_buildrequires}
 
+%if 0%{xcpng} >= 9
+# XCP-ng: Overrides alma's packages for host-installer
+Provides: efi-filesystem
+Conflicts: efi-filesystem <= 6-6
+Provides: shim-x64
+Conflicts: shim-x64 <= 15.8-5
+%else
 # Although there's no grub-efi rpm, we still provide grub-efi for install-image
 Provides: %{name}-efi = %{epoch}:%{version}-%{release}
+%endif
 
 ExcludeArch:    s390 s390x %{arm} %{ix86}
 
@@ -82,6 +90,17 @@ The GRand Unified Bootloader (GRUB) is a highly configurable and customizable
 bootloader with modular architecture.  It support rich varietyof kernel formats,
 file systems, computer architectures and hardware devices.
 This package provides support for EFI systems.
+
+%if 0%{?xcpng} >= 9
+%package efi
+Summary:        EFI support for %{name}
+Group:          System Environment/Base
+Requires:       %{name} = %{epoch}:%{version}-%{release}
+
+%description efi
+Meta-package for EFI systems: it depends on %{name}, which ships the EFI
+bootloader image and its configuration.
+%endif
 
 
 %prep
@@ -270,6 +289,11 @@ install -D -m 755 %{SOURCE6} $RPM_BUILD_ROOT%{_sysconfdir}/grub.d/02_memtest86
 %ghost %config(noreplace) /boot/efi/EFI/%{efidir}/grub.cfg
 %doc COPYING
 
+%if 0%{?xcpng} >= 9
+%files efi
+%doc COPYING
+%endif
+
 %{?_cov_results_package}
 
 %posttrans
@@ -282,7 +306,14 @@ install -D -m 755 %{SOURCE6} $RPM_BUILD_ROOT%{_sysconfdir}/grub.d/02_memtest86
 %{_sbindir}/update-grub || :
 
 %changelog
+* Tue Dec 01 2026 Philippe Coval <philippe.coval@vates.tech> - 2.12-17.3
+ - Add grub-efi subpackage depending on grub for XCP-ng 9+
+
+* Fri Nov 27 2026 Philippe Coval <philippe.coval@vates.tech> - 2.12-17.2
+- Replace efi-filesystem shim-x64
+
 * Tue Nov 24 2026 Corentin Oparowski <corentin.oparowski@vates.tech> - 2.12-17.1
+- Sync with XenServer 2.12-17
 - Remove VLAN networking patches now part of upstream grub 2.12
 - Keep EFI/BOOT/BOOTX64.EFI fallback for now, moved to shim by XenServer
 - Disable XenServer SB signing when building for XCP-ng
