@@ -88,6 +88,9 @@ Provides: grub2-pc-modules
 Provides: grub2-tools
 Provides: grub2-tools-extra
 Provides: grub2-tools-minimal
+Provides: grub2-pc
+Provides: grub2-pc-modules
+
 
 # XCP-ng: Preserve grub-efi package (that contain EFI files)
 %global filespkg efi
