@@ -83,7 +83,10 @@ Requires: %{name}-efi = %{epoch}:%{version}-%{release}
 
 # XCP-ng: grub exclude not supported alma packages (so versions are not pinned)
 Provides: grub2-common
+Provides: grub2-pc
+Provides: grub2-pc-modules
 Provides: grub2-tools
+Provides: grub2-tools-extra
 Provides: grub2-tools-minimal
 
 # XCP-ng: Preserve grub-efi package (that contain EFI files)
@@ -95,6 +98,7 @@ Group:          System Environment/Base
 
 # XCP-ng: grub-efi excludes not supported alma packages (so versions are not pinned)
 Provides: grub2-efi
+Provides: grub2-efi-cdboot
 Provides: grub2-efi-x64
 Provides: grub2-efi-x64-modules
 
