@@ -30,7 +30,7 @@
 Name:           grub
 Epoch:          0
 Version:        2.12
-Release: %{?xsrel}.2%{?dist}
+Release: %{?xsrel}.3%{?dist}
 Summary:        Bootloader with support for Linux, Multiboot and more
 
 Group:          System Environment/Base
@@ -339,6 +339,9 @@ install -D -m 755 %{SOURCE6} $RPM_BUILD_ROOT%{_sysconfdir}/grub.d/02_memtest86
 %{_sbindir}/update-grub || :
 
 %changelog
+* Wed Dec 02 2026 Philippe Coval <philippe.coval@vates.tech> - 2.12-17.3 - WIP
+- Ship GRUB modules on the ESP for loading with Secure Boot disabled
+
 * Tue Dec 01 2026 Philippe Coval <philippe.coval@vates.tech> - 2.12-17.2 - WIP
 - Add grub subpackage depending on grub-efi for XCP-ng 9+
 - Reintroduce grub-efi package for create-install-image
