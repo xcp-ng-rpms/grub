@@ -176,7 +176,7 @@ do
         TGT=$(echo $MODULE |sed "s,$RPM_BUILD_ROOT,.debugroot,")
 #        install -m 755 -D $BASE$EXT $TGT
 done
-%if 0%{?xcpng}
+%if 0%{?xcpng} >= 9
 # XCP-ng: install the unsigned image, XenServer SB signing key is not available
 install -m 755 %{grubefiname} $RPM_BUILD_ROOT/boot/efi/EFI/%{efidir}/%{grubefiname}
 %else
