@@ -30,7 +30,7 @@
 Name:           grub
 Epoch:          0
 Version:        2.12
-Release: %{?xsrel}.2%{?dist}
+Release: %{?xsrel}.3%{?dist}
 Summary:        Bootloader with support for Linux, Multiboot and more
 
 Group:          System Environment/Base
@@ -88,6 +88,9 @@ Provides: grub2-pc-modules
 Provides: grub2-tools
 Provides: grub2-tools-extra
 Provides: grub2-tools-minimal
+Provides: grub2-pc
+Provides: grub2-pc-modules
+
 
 # XCP-ng: Preserve grub-efi package (that contain EFI files)
 %global filespkg efi
@@ -243,6 +246,15 @@ done
 
 rm -rf $RPM_BUILD_ROOT%{_infodir}/dir
 
+# XCP-ng: ship the GRUB modules on the ESP, under the image prefix, so that
+# they can be loaded with insmod when Secure Boot is disabled.
+# With Secure Boot enabled, lockdown and the shim verifier refuse to load
+# modules from disk: only the modules built into the image are usable.
+install -m 755 -d $RPM_BUILD_ROOT/boot/efi/EFI/%{efidir}/%{grubefiarch}
+install -m 644 $RPM_BUILD_ROOT%{_libdir}/grub/%{grubefiarch}/*.mod \
+        $RPM_BUILD_ROOT%{_libdir}/grub/%{grubefiarch}/*.lst \
+        $RPM_BUILD_ROOT/boot/efi/EFI/%{efidir}/%{grubefiarch}/
+
 # Remove grub files
 rm -rf $RPM_BUILD_ROOT%{_libdir}/grub
 rm -rf $RPM_BUILD_ROOT%{_sysconfdir}/%{name}.cfg
@@ -309,6 +321,7 @@ install -D -m 755 %{SOURCE6} $RPM_BUILD_ROOT%{_sysconfdir}/grub.d/02_memtest86
 %config(noreplace) %{_sysconfdir}/%{name}-efi.cfg
 %dir /boot/efi/EFI/%{efidir}
 %attr(0755,root,root) /boot/efi/EFI/%{efidir}/*.efi
+/boot/efi/EFI/%{efidir}/%{grubefiarch}/
 %dir /boot/efi/EFI/%{efibootdir}
 %attr(0755,root,root) /boot/efi/EFI/%{efibootdir}/%{grubefibootname}
 %ghost %config(noreplace) /boot/efi/EFI/%{efidir}/grub.cfg
@@ -326,6 +339,9 @@ install -D -m 755 %{SOURCE6} $RPM_BUILD_ROOT%{_sysconfdir}/grub.d/02_memtest86
 %{_sbindir}/update-grub || :
 
 %changelog
+* Wed Dec 02 2026 Philippe Coval <philippe.coval@vates.tech> - 2.12-17.3 - WIP
+- Ship GRUB modules on the ESP for loading with Secure Boot disabled
+
 * Tue Dec 01 2026 Philippe Coval <philippe.coval@vates.tech> - 2.12-17.2 - WIP
 - Add grub subpackage depending on grub-efi for XCP-ng 9+
 - Reintroduce grub-efi package for create-install-image
@@ -336,6 +352,7 @@ install -D -m 755 %{SOURCE6} $RPM_BUILD_ROOT%{_sysconfdir}/grub.d/02_memtest86
 - Remove VLAN networking patches now part of upstream grub 2.12
 - Keep EFI/BOOT/BOOTX64.EFI fallback for now, moved to shim by XenServer
 - Disable XenServer SB signing when building for XCP-ng
+- Ship GRUB modules on the ESP so they can be loaded when Secure Boot is disabled
 - Add gcc to BuildRequires, replace crt1.o file dependency with glibc-devel
 - Document the upstream grub commit the source tarball comes from
 - Use a grub.xcpng SBAT entry instead of grub.xs
