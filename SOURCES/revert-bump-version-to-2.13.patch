@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Corentin Oparowski <corentin.oparowski@vates.tech>
+Date: Fri, 4 Dec 2026 10:56:32 +0100
+Subject: [PATCH] Revert "Bump version to 2.13"
+
+This reverts upstream commit 8961305b4ee686fb5abf1a7c0612794f28056593.
+
+The source tarball is an upstream snapshot taken after the 2.12 release
+(grub-2.12-350-g0e367796c), where configure.ac already announces 2.13.
+XCP-ng ships it as grub 2.12, so make the built binaries report 2.12
+as well.
+
+Signed-off-by: Corentin Oparowski <corentin.oparowski@vates.tech>
+---
+ configure.ac | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/configure.ac b/configure.ac
+index 84a202c..cd667a2 100644
+--- a/configure.ac
++++ b/configure.ac
+@@ -34,7 +34,7 @@ dnl "TARGET_" (such as TARGET_CC, TARGET_CFLAGS, etc.) are used for
+ dnl the target type. See INSTALL for full list of variables and
+ dnl description of the relationships between them.
+ 
+-AC_INIT([GRUB],[2.13],[bug-grub@gnu.org])
++AC_INIT([GRUB],[2.12],[bug-grub@gnu.org])
+ 
+ AS_CASE(["$ERROR_PLATFORM_NOT_SUPPORT_SSP"],
+   [n | no | nO | N | No | NO], [ERROR_PLATFORM_NOT_SUPPORT_SSP=no],
