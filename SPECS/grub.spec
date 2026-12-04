@@ -59,6 +59,9 @@ Patch8: wait-before-drain.patch
 Patch9: fix-oob-write-in-chainloader.patch
 Patch10: sb-fix-nested-shim.patch
 
+#XCP-NG patches
+Patch11: revert-bump-version-to-2.13.patch
+
 BuildRequires:  gcc
 BuildRequires:  flex, bison, binutils, python
 BuildRequires:  ncurses-devel, xz-devel
@@ -289,6 +292,7 @@ install -D -m 755 %{SOURCE6} $RPM_BUILD_ROOT%{_sysconfdir}/grub.d/02_memtest86
 - Add gcc to BuildRequires, replace crt1.o file dependency with glibc-devel
 - Document the upstream grub commit the source tarball comes from
 - Use a grub.xcpng SBAT entry instead of grub.xs
+- Revert upstream "Bump version to 2.13" so the binaries report 2.12
 - Sync with XenServer 2.12-17
 - *** Upstream changelog ***
   * Tue Sep 29 2026 Tim Smith <tim.smith@citrix.com> - 2.12-17
