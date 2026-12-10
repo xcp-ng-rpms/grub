@@ -30,7 +30,7 @@
 Name:           grub
 Epoch:          0
 Version:        2.12
-Release: %{?xsrel}.1%{?dist}
+Release: %{?xsrel}.2%{?dist}
 Summary:        Bootloader with support for Linux, Multiboot and more
 
 Group:          System Environment/Base
@@ -75,17 +75,55 @@ BuildRequires:  xssign-macros
 %endif
 %{?_cov_buildrequires}
 
-# Although there's no grub-efi rpm, we still provide grub-efi for install-image
-Provides: %{name}-efi = %{epoch}:%{version}-%{release}
-
 ExcludeArch:    s390 s390x %{arm} %{ix86}
 
-%description
+%if ! 0%{?xcpng}
+# Although there's no grub-efi rpm, we still provide grub-efi for install-image
+Provides: %{name}-efi = %{epoch}:%{version}-%{release}
+%else
+# XCP-ng: Preserve grub-efi used by host-installer+create-install-image
+Requires: %{name}-efi = %{epoch}:%{version}-%{release}
+
+# XCP-ng: grub exclude not supported alma packages (so versions are not pinned)
+Provides: grub2-common
+Provides: grub2-pc
+Provides: grub2-pc-modules
+Provides: grub2-tools
+Provides: grub2-tools-extra
+Provides: grub2-tools-minimal
+
+# XCP-ng: Preserve grub-efi package (that contain EFI files)
+%global filespkg efi
+
+%package %{filespkg}
+Summary:        Bootloader with support for EFI
+Group:          System Environment/Base
+
+# XCP-ng: grub-efi excludes not supported alma packages (so versions are not pinned)
+Provides: grub2-efi
+Provides: grub2-efi-cdboot
+Provides: grub2-efi-x64
+Provides: grub2-efi-x64-modules
+
+# XCP-ng: xcp-ng-deps requires some packages not yet packaged (XCPNG-1310)
+Provides: shim-x64
+
+# XCP-ng: xcp-ng-deps requires some not needed/desired packages (contains almalinux ref)
+Provides: efi-filesystem
+
+%description %{filespkg}
 The GRand Unified Bootloader (GRUB) is a highly configurable and customizable
 bootloader with modular architecture.  It support rich varietyof kernel formats,
 file systems, computer architectures and hardware devices.
 This package provides support for EFI systems.
 
+%endif
+
+%description
+The GRand Unified Bootloader (GRUB) is a highly configurable and customizable
+bootloader with modular architecture.  It support rich varietyof kernel formats,
+file systems, computer architectures and hardware devices.
+This package does not provide support for BIOS systems.
 
 %prep
 %autosetup -p1
@@ -245,6 +283,10 @@ rm -rf $RPM_BUILD_ROOT%{_infodir}/%{name}*
 rm -rf $RPM_BUILD_ROOT%{_mandir}/man1/*
 rm -rf $RPM_BUILD_ROOT%{_mandir}/man8/*
 
+# XCP-ng: Turn off test mode
+echo "grub's file used by host-installer to re-generate /etc/grub.d/xs_settings without XS__GRUB_TEST_ONLY" > installer-use-update-grub
+install -m 644 installer-use-update-grub $RPM_BUILD_ROOT%{_sysconfdir}/
+
 # Install xenserver grub-config generators
 install -D -m 755 %{SOURCE3} ${RPM_BUILD_ROOT}%{_sbindir}/update-grub
 install -D -m 644 %{SOURCE4} $RPM_BUILD_ROOT%{_sysconfdir}/grub.d/xs_settings
@@ -254,7 +296,13 @@ install -D -m 755 %{SOURCE6} $RPM_BUILD_ROOT%{_sysconfdir}/grub.d/02_memtest86
 
 %{?_cov_install}
 
+# XCP-ng: Add compat package to align XS packaging (if needed), since grub-efi is back
+%if 0%{?filespkg:1}
 %files
+%doc COPYING
+%endif
+
+%files %{?filespkg}
 %defattr(-,root,root,-)
 %{_bindir}/%{name}-editenv
 %{_sysconfdir}/grub.d/01_xenserver
@@ -271,20 +319,30 @@ install -D -m 755 %{SOURCE6} $RPM_BUILD_ROOT%{_sysconfdir}/grub.d/02_memtest86
 %dir /boot/efi/EFI/%{efibootdir}
 %attr(0755,root,root) /boot/efi/EFI/%{efibootdir}/%{grubefibootname}
 %ghost %config(noreplace) /boot/efi/EFI/%{efidir}/grub.cfg
+# XCP-ng: File used by host-installer to generate xs_settings without test mode
+%config %{_sysconfdir}/installer-use-update-grub
+
 %doc COPYING
 
 %{?_cov_results_package}
 
-%posttrans
+# XCP-ng: Turn test file generation off
+%posttrans %{?filespkg}
 %{_sbindir}/update-grub || :
 
-%transfiletriggerin -- /boot
+%transfiletriggerin %{?filespkg} -- /boot
 %{_sbindir}/update-grub || :
 
-%transfiletriggerpostun -- /boot
+%transfiletriggerpostun %{?filespkg} -- /boot
 %{_sbindir}/update-grub || :
 
 %changelog
+* Tue Dec 01 2026 Philippe Coval <philippe.coval@vates.tech> - 2.12-17.2
+- Add installer-use-update-grub for host-installer to turn off test mode of update-grub
+- Add grub subpackage depending on grub-efi for XCP-ng 9+
+- Reintroduce grub-efi package for create-install-image
+- Override alma packages: grub2-*, efi-filesystem, shim-x64.
+
 * Tue Nov 24 2026 Corentin Oparowski <corentin.oparowski@vates.tech> - 2.12-17.1
 - Sync with XenServer 2.12-17
 - Remove VLAN networking patches now part of upstream grub 2.12
