@@ -30,7 +30,7 @@
 Name:           grub
 Epoch:          0
 Version:        2.12
-Release: %{?xsrel}.1%{?dist}
+Release: %{?xsrel}.2%{?dist}
 Summary:        Bootloader with support for Linux, Multiboot and more
 
 Group:          System Environment/Base
@@ -47,6 +47,8 @@ Source3: update-grub
 Source4: xs_settings
 Source5: 01_xenserver
 Source6: 02_memtest86
+Source7: grub-xen-host-bootstrap.cfg
+Source8: grub-xen-host.cfg
 Patch0: 00045-efi-disallow-fallback-to-legacy-Linux-loader-when-shim.patch
 Patch1: 0001-efi-Add-EFI-string-comparison-function.patch
 Patch2: 0002-efi-Add-filesystem-definitions.patch
@@ -86,6 +88,17 @@ bootloader with modular architecture.  It support rich varietyof kernel formats,
 file systems, computer architectures and hardware devices.
 This package provides support for EFI systems.
 
+%package xen-host
+Summary:        GRUB image booted as PV-kernel by PV and pv-in-pvh guests
+
+%description xen-host
+GRUB built for the Xen PV platform (x86_64-xen), installed in dom0 as
+/var/lib/xcp/guest/grub-x86_64-xen.bin. Set it as a VM's PV-kernel (with an
+empty PV-bootloader) to boot a PV or pv-in-pvh guest: it runs inside the
+guest, chainloads /boot/xen/pvboot-x86_64.elf if the guest has one, else
+reads the guest's grub.cfg (grub/ or grub2/) or GRUB legacy menu.lst.
+Unlike pygrub, dom0 never parses the guest's disk.
+
 
 %prep
 %autosetup -p1
@@ -95,8 +108,8 @@ tar -zxf %{SOURCE1}
 %build
 
 ./bootstrap
-%configure \
-    CFLAGS="$(echo $RPM_OPT_FLAGS | sed \
+
+GRUB_CFLAGS="$(echo $RPM_OPT_FLAGS | sed \
         -e 's/-O. /-Os /g' \
         -e 's/-fstack-protector[[:alpha:]-]\+//g' \
         -e 's/-fstack-protector//g' \
@@ -108,7 +121,36 @@ tar -zxf %{SOURCE1}
         -e 's/-fcf-protection//g' \
         -e 's/^/ -fno-strict-aliasing /' \
         -e 's/^/ -fno-stack-protector /' \
-                )"                                              \
+                )"
+
+# Xen PV platform, built out of tree. Must run before the in-tree EFI
+# configure: GRUB refuses out-of-tree builds once the source tree is configured.
+mkdir build-xen
+pushd build-xen
+# rpm's LDFLAGS (--build-id=sha1, package-notes) would be appended to the
+# xen kernel.exec link and its note lands inside .bss ("section
+# .note.gnu.build-id ... overlaps section .bss"): drop them for this build.
+../configure \
+    CFLAGS="$GRUB_CFLAGS" \
+    LDFLAGS= \
+    TARGET_LDFLAGS="-static -Wl,--build-id=none" \
+    --target=x86_64 \
+    --with-platform=xen \
+    --disable-grub-mount \
+    --disable-werror
+make %{?_smp_mflags}
+mkdir memdisk
+install -m 644 %{SOURCE8} memdisk/grub.cfg
+tar -cf memdisk.tar -C memdisk grub.cfg
+# Embed every module, like Debian's grub-xen-host: the image has no /boot to
+# load modules from.
+./grub-mkimage -O x86_64-xen -d grub-core -o grub-x86_64-xen.bin \
+    -c %{SOURCE7} -m memdisk.tar -p '(memdisk)' \
+    $(cd grub-core && ls *.mod | sed 's/\.mod$//')
+popd
+
+%configure \
+    CFLAGS="$GRUB_CFLAGS" \
     TARGET_LDFLAGS=-static \
         --with-platform=efi \
     --with-grubdir=%{name} \
@@ -251,6 +293,11 @@ install -D -m 644 %{SOURCE4} $RPM_BUILD_ROOT%{_sysconfdir}/grub.d/xs_settings
 install -D -m 755 %{SOURCE5} $RPM_BUILD_ROOT%{_sysconfdir}/grub.d/01_xenserver
 install -D -m 755 %{SOURCE6} $RPM_BUILD_ROOT%{_sysconfdir}/grub.d/02_memtest86
 
+# PV-GRUB2 image. xapi only accepts PV-kernel files whose real path is under
+# /var/lib/xcp/guest/ (no symlink from elsewhere). Mode 0644 keeps brp-strip
+# and find-debuginfo off it: a stripped image does not boot (Debian #1017944).
+install -D -m 644 build-xen/grub-x86_64-xen.bin $RPM_BUILD_ROOT/var/lib/xcp/guest/grub-x86_64-xen.bin
+
 
 %{?_cov_install}
 
@@ -273,6 +320,11 @@ install -D -m 755 %{SOURCE6} $RPM_BUILD_ROOT%{_sysconfdir}/grub.d/02_memtest86
 %ghost %config(noreplace) /boot/efi/EFI/%{efidir}/grub.cfg
 %doc COPYING
 
+%files xen-host
+%dir /var/lib/xcp/guest
+/var/lib/xcp/guest/grub-x86_64-xen.bin
+%doc COPYING
+
 %{?_cov_results_package}
 
 %posttrans
@@ -285,6 +337,11 @@ install -D -m 755 %{SOURCE6} $RPM_BUILD_ROOT%{_sysconfdir}/grub.d/02_memtest86
 %{_sbindir}/update-grub || :
 
 %changelog
+* Thu Dec 10 2026 Baptiste Le Duc <baptiste.le-duc@vates.tech> - 2.12-17.2
+- Add grub-xen-host subpackage: x86_64-xen PV-GRUB2 image in
+  /var/lib/xcp/guest/grub-x86_64-xen.bin, to boot PV / pv-in-pvh guests
+  as PV-kernel instead of pygrub
+
 * Tue Nov 24 2026 Corentin Oparowski <corentin.oparowski@vates.tech> - 2.12-17.1
 - Sync with XenServer 2.12-17
 - Remove VLAN networking patches now part of upstream grub 2.12
