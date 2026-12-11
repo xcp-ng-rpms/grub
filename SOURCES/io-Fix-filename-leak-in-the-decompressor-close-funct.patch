@@ -1,0 +1,87 @@
+From 8e408c48da3732354cefda8d5fa03b28ef5fc31b Mon Sep 17 00:00:00 2001
+From: Andrew Hamilton <adhamilt@gmail.com>
+Date: Sun, 16 Aug 2026 10:29:04 -0500
+Subject: [PATCH] io: Fix filename leak in the decompressor close functions
+
+grub_file_close() calls the filesystem's fs_close hook and then frees
+file->name.  gzio, xzio, lzopio and zstdio all clear file->name in
+their close hook, so that free finds NULL and the string is never
+released.
+
+The result is a leak of one filename per compressed file opened,
+affecting every caller that reads a gzip/xz/lzop/zstd file: initrds,
+kernels, configuration, themes, fonts and gettext catalogs.
+
+Drop the assignments and let grub_file_close() free the name.
+
+Found by fuzzing.
+
+Assisted-by: Claude:Opus-5
+
+Signed-off-by: Andrew Hamilton <adhamilt@gmail.com>
+Reviewed-by: Avnish Chouhan <avnish@linux.ibm.com>
+Reviewed-by: Sudhakar Kuppusamy <sudhakar@linux.ibm.com>
+Reviewed-by: Neal Gompa <neal@gompa.dev>
+Part-of: <https://gitlab.freedesktop.org/gnu-grub/grub/-/merge_requests/317>
+Signed-off-by: Baptiste Le Duc <baptiste.le-duc@vates.tech>
+---
+Backported-by: Baptiste Le Duc <baptiste.le-duc@vates.tech>
+Upstream patch: 8e408c48da3732354cefda8d5fa03b28ef5fc31b
+
+ grub-core/io/gzio.c   | 1 -
+ grub-core/io/lzopio.c | 1 -
+ grub-core/io/xzio.c   | 1 -
+ grub-core/io/zstdio.c | 1 -
+ 4 files changed, 4 deletions(-)
+
+diff --git a/grub-core/io/gzio.c b/grub-core/io/gzio.c
+index 9140329bc..f3b12a0bb 100644
+--- a/grub-core/io/gzio.c
++++ b/grub-core/io/gzio.c
+@@ -1387,7 +1387,6 @@ grub_gzio_close (grub_file_t file)
+ 
+   /* No need to close the same device twice.  */
+   file->device = 0;
+-  file->name = 0;
+ 
+   return grub_errno;
+ }
+diff --git a/grub-core/io/lzopio.c b/grub-core/io/lzopio.c
+index 131a7bf58..0e45abdcd 100644
+--- a/grub-core/io/lzopio.c
++++ b/grub-core/io/lzopio.c
+@@ -538,7 +538,6 @@ grub_lzopio_close (grub_file_t file)
+ 
+   /* Device must not be closed twice.  */
+   file->device = 0;
+-  file->name = 0;
+   return grub_errno;
+ }
+ 
+diff --git a/grub-core/io/xzio.c b/grub-core/io/xzio.c
+index 63d8cda6a..fc3b64012 100644
+--- a/grub-core/io/xzio.c
++++ b/grub-core/io/xzio.c
+@@ -321,7 +321,6 @@ grub_xzio_close (grub_file_t file)
+ 
+   /* Device must not be closed twice.  */
+   file->device = 0;
+-  file->name = 0;
+   return grub_errno;
+ }
+ 
+diff --git a/grub-core/io/zstdio.c b/grub-core/io/zstdio.c
+index c38073790..7c49ac477 100644
+--- a/grub-core/io/zstdio.c
++++ b/grub-core/io/zstdio.c
+@@ -226,7 +226,6 @@ grub_zstdio_close (grub_file_t file)
+ 
+   /* Device must not be closed twice.  */
+   file->device = 0;
+-  file->name = 0;
+   return grub_errno;
+ }
+ 
+-- 
+2.56.1
+

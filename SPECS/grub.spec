@@ -55,7 +55,7 @@
 Name:           grub
 Epoch:          1
 Version:        2.06
-Release: %{?xsrel}.1%{?dist}
+Release: %{?xsrel}.2%{?dist}
 Summary:        Bootloader with support for Linux, Multiboot and more
 
 Group:          System Environment/Base
@@ -64,6 +64,8 @@ URL:            http://www.gnu.org/software/grub/
 Obsoletes:      grub < 1:0.98
 Source0: grub-2.06.tar.gz
 Source1: gnulib.tar.gz
+Source2: grub-xen-host-bootstrap.cfg
+Source3: grub-xen-host.cfg
 Patch0: 0001-mm-Document-GRUB-internal-memory-management-structur.patch
 Patch1: 0002-mm-Clarify-grub_real_malloc.patch
 Patch2: 0003-mm-grub_real_malloc-Make-small-allocs-comment-match-.patch
@@ -93,6 +95,11 @@ Patch1002: 0002-net-net-Add-vlan-information-to-net_ls_addr-output.patch
 Patch1003: 0003-net-net-Add-net_set_vlan-command.patch
 Patch1004: 0004-kern-efi-efi-Print-VLAN-info-in-EFI-device-path.patch
 Patch1005: 0005-net-drivers-efi-efinet-Configure-VLAN-from-UEFI-devi.patch
+# Backports from upstream GRUB 2.14+: zstd io filter, so the x86_64-xen
+# image can load zstd-compressed kernels (e.g. Debian 13)
+Patch1006: io-zstdio-Implement-zstdio-decompression.patch
+Patch1007: io-Fix-filename-leak-in-the-decompressor-close-funct.patch
+Patch1008: io-zstdio-Fix-heap-overrun-of-the-decompression-buff.patch
 
 BuildRequires:  devtoolset-10-gcc
 BuildRequires:  flex bison binutils python
@@ -138,6 +145,18 @@ bootloader with modular architecture.  It support rich varietyof kernel formats,
 file systems, computer architectures and hardware devices.  This subpackage
 provides support for EFI systems.
 %endif
+
+%package xen-host
+Summary:        GRUB image booted as PV-kernel by PV and pv-in-pvh guests
+Group:          System Environment/Base
+
+%description xen-host
+GRUB built for the Xen PV platform (x86_64-xen), installed in dom0 as
+/var/lib/xcp/guest/grub-x86_64-xen.bin. Set it as a VM's PV-kernel (with an
+empty PV-bootloader) to boot a PV or pv-in-pvh guest: it runs inside the
+guest, chainloads /boot/xen/pvboot-x86_64.elf if the guest has one, else
+reads the guest's grub.cfg (grub/ or grub2/) or GRUB legacy menu.lst.
+Unlike pygrub, dom0 never parses the guest's disk.
 
 %package tools
 Summary:        Support tools for GRUB.
@@ -199,6 +218,45 @@ popd
 %endif
 
 ./bootstrap
+
+# Xen PV platform, built out of tree. Must run before the in-tree configure:
+# GRUB refuses out-of-tree builds once the source tree is configured.
+mkdir build-xen
+pushd build-xen
+# rpm's LDFLAGS would be appended to the xen kernel.exec link, and a
+# build-id note lands inside .bss ("section .note.gnu.build-id ... overlaps
+# section .bss"): drop them for this build.
+../configure \
+    CFLAGS="$(echo $RPM_OPT_FLAGS | sed \
+        -e 's/-O. /-Os /g' \
+        -e 's/-fstack-protector[[:alpha:]-]\+//g' \
+        -e 's/-fstack-protector//g' \
+        -e 's/--param=ssp-buffer-size=4//g' \
+        -e 's/-mregparm=3/-mregparm=4/g' \
+        -e 's/-fexceptions//g' \
+        -e 's/-fasynchronous-unwind-tables//g' \
+        -e 's/-m64//g' \
+        -e 's/-fcf-protection//g' \
+        -e 's/^/ -fno-strict-aliasing /' \
+        -e 's/^/ -fno-stack-protector /' \
+                )" \
+    LDFLAGS= \
+    TARGET_LDFLAGS="-static -Wl,--build-id=none" \
+    --target=x86_64 \
+    --with-platform=xen \
+    --disable-grub-mount \
+    --disable-werror
+make %{?_smp_mflags}
+mkdir memdisk
+install -m 644 %{SOURCE3} memdisk/grub.cfg
+tar -cf memdisk.tar -C memdisk grub.cfg
+# Embed every module, like Debian's grub-xen-host: the image has no /boot to
+# load modules from.
+./grub-mkimage -O x86_64-xen -d grub-core -o grub-x86_64-xen.bin \
+    -c %{SOURCE2} -m memdisk.tar -p '(memdisk)' \
+    $(cd grub-core && ls *.mod | sed 's/\.mod$//')
+popd
+
 # -static is needed so that autoconf script is able to link
 # test that looks for _start symbol on 64 bit platforms
 %ifarch %{sparc} ppc ppc64
@@ -321,6 +379,11 @@ cat << EOF > ${RPM_BUILD_ROOT}%{_sysconfdir}/prelink.conf.d/grub2.conf
 -b /usr/sbin/grub2-sparc64-setup
 EOF
 
+# PV-GRUB2 image. xapi only accepts PV-kernel files whose real path is under
+# /var/lib/xcp/guest/ (no symlink from elsewhere). Mode 0644 keeps brp-strip
+# and find-debuginfo off it: a stripped image does not boot (Debian #1017944).
+install -D -m 644 build-xen/grub-x86_64-xen.bin $RPM_BUILD_ROOT/var/lib/xcp/guest/grub-x86_64-xen.bin
+
 %{?_cov_install}
 
 %clean
@@ -383,6 +446,12 @@ fi
 %doc COPYING
 %endif
 
+%files xen-host
+%defattr(-,root,root,-)
+%dir /var/lib/xcp/guest
+/var/lib/xcp/guest/grub-x86_64-xen.bin
+%doc COPYING
+
 %files tools
 %defattr(-,root,root,-)
 %dir %{_libdir}/grub/
@@ -436,6 +505,15 @@ fi
 %{?_cov_results_package}
 
 %changelog
+* Fri Dec 11 2026 Baptiste Le Duc <baptiste.le-duc@vates.tech> - 2.06-4.0.5.2
+- Add grub-xen-host subpackage: x86_64-xen PV-GRUB2 image in
+  /var/lib/xcp/guest/grub-x86_64-xen.bin, to boot PV / pv-in-pvh guests
+  as PV-kernel instead of pygrub
+- Backport the upstream zstdio io filter (and two follow-up fixes) so
+  grub-xen-host loads zstd-compressed kernels
+- grub-xen-host: alias linux16/initrd16 to linux/initrd so RHEL 7 guest
+  configs boot, as they do with pygrub
+
 * Thu May 28 2026 Philippe Coval <philippe.coval@vates.tech> - 2.06-4.0.5,1
 - Rebase on 2.06-4.0.5
 - *** Upstream changelog ***
