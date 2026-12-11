@@ -100,6 +100,10 @@ Patch1005: 0005-net-drivers-efi-efinet-Configure-VLAN-from-UEFI-devi.patch
 Patch1006: io-zstdio-Implement-zstdio-decompression.patch
 Patch1007: io-Fix-filename-leak-in-the-decompressor-close-funct.patch
 Patch1008: io-zstdio-Fix-heap-overrun-of-the-decompression-buff.patch
+# Backports from upstream GRUB 2.12: let the ext2 driver read ext4 filesystems
+# made by recent mkfs (e.g. Debian 13 enables metadata_csum_seed)
+Patch1009: fs-ext2-Ignore-checksum-seed-incompat-feature.patch
+Patch1010: fs-ext2-Ignore-the-large_dir-incompat-feature.patch
 
 BuildRequires:  devtoolset-10-gcc
 BuildRequires:  flex bison binutils python
@@ -513,6 +517,9 @@ fi
   grub-xen-host loads zstd-compressed kernels
 - grub-xen-host: alias linux16/initrd16 to linux/initrd so RHEL 7 guest
   configs boot, as they do with pygrub
+- Backport the upstream ext2 fixes ignoring the metadata_csum_seed and
+  large_dir incompat features, so GRUB reads ext4 filesystems created by
+  recent mkfs, e.g. Debian 13 guests booted by grub-xen-host
 
 * Thu May 28 2026 Philippe Coval <philippe.coval@vates.tech> - 2.06-4.0.5,1
 - Rebase on 2.06-4.0.5
