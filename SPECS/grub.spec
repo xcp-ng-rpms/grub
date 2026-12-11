@@ -55,7 +55,7 @@
 Name:           grub
 Epoch:          1
 Version:        2.06
-Release: %{?xsrel}.2%{?dist}
+Release: %{?xsrel}.2.0.XCPNG3576.2%{?dist}
 Summary:        Bootloader with support for Linux, Multiboot and more
 
 Group:          System Environment/Base
